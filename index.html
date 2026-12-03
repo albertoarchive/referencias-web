@@ -153,6 +153,14 @@
 #login button:hover{border-color:var(--ink)}
 #login #lmsg{margin-top:14px;color:var(--dim);min-height:14px;line-height:1.5;font-size:11px}
 #hud #salir{color:rgba(242,240,237,.4)}
+
+#Fedit .ef{margin-bottom:14px}
+#Fedit label{display:block;color:var(--dim);font-family:ui-monospace,Menlo,monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:5px}
+#Fedit input,#Fedit textarea{width:100%;background:rgba(242,240,237,.03);border:1px solid rgba(242,240,237,.14);color:var(--ink);padding:8px 10px;font:inherit;font-size:13px;border-radius:2px;outline:none;resize:vertical}
+#Fedit input:focus,#Fedit textarea:focus{border-color:rgba(242,240,237,.45)}
+#Fedit button{background:none;border:1px solid rgba(242,240,237,.25);color:var(--ink);padding:6px 12px;font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;margin-right:6px}
+#Fedit button:hover{border-color:var(--ink)}
+#Fedit #e_msg{color:var(--dim);font-size:11px;margin-left:6px}
 </style>
 </head>
 <body>
@@ -186,7 +194,7 @@
   <div class="bar">
     <button id="fb">← volver al mapa</button>
     <span class="mono" style="color:rgba(242,240,237,.3)" id="fidx"></span>
-    <span class="sp"><button id="fprev">anterior</button><button id="fnext">siguiente</button></span>
+    <span class="sp"><button id="fedit">editar</button><button id="fprev">anterior</button><button id="fnext">siguiente</button></span>
   </div>
   <div class="wrap">
     <div>
@@ -194,7 +202,7 @@
       <section style="margin-top:18px"><h6>Paleta</h6><div class="pal" id="Fpal"></div></section>
     </div>
     <div>
-      <div class="bc" id="Fbc"></div>
+      <div id="Fread"><div class="bc" id="Fbc"></div>
       <h1 id="Fh1"></h1>
       <div class="au" id="Fau"></div>
       <section><h6>Nota</h6><div class="nota" id="Fnota"></div></section>
@@ -202,6 +210,8 @@
       <section><h6>Datos</h6><div id="Fkv"></div></section>
       <section><h6>Origen</h6><div id="Fsrc"></div></section>
       <section><h6 id="Frl"></h6><div class="rel" id="Frel"></div></section>
+      </div>
+      <div id="Fedit" style="display:none"></div>
     </div>
   </div>
 </div>
@@ -223,7 +233,7 @@ function aDato(r){
   let C=ch[0]||"Sin clasificar",D=null,SO=null;
   if(ch.length>1){ if(C==="Diseño gráfico"){D=ch[1];SO=ch[2]||null;} else SO=ch[1]; }
   return {
-    id:r.slug, n:r.titulo||"", C, D, SO,
+    id:r.slug, uid:r.id, n:r.titulo||"", C, D, SO,
     a:r.autor||null, pais:r.pais||null,
     E:(r.estilo&&r.estilo[0])||null, Es:(r.estilo||[]).join(", "),
     t:(r.referencia_tags||[]).map(x=>x.tags&&x.tags.nombre).filter(Boolean),
@@ -602,12 +612,12 @@ const FU=document.getElementById("full");
 let fuCur=null;
 function abrirFicha(i,push){
   const d=DATA[i]; if(!d) return; fuCur=i;
-  const vis=document.getElementById("Fvis"); vis.style.background=grad(d.p); vis.innerHTML="";
+  const vis=document.getElementById("Fvis"); vis.style.background=grad(d.p); vis.innerHTML=""; vis.style.aspectRatio=(d.w&&d.h)?`${d.w} / ${d.h}`:"1";
   if(d.img) sb.storage.from("referencias").createSignedUrl(d.img,3600).then(({data})=>{
     if(!data||fuCur!==i) return;
     const im=new Image(); im.alt=""; im.src=data.signedUrl;
-    im.style.cssText="width:100%;height:100%;object-fit:contain;display:block";
-    vis.appendChild(im);});
+    im.style.cssText="width:100%;height:auto;display:block";
+    vis.style.aspectRatio="auto"; vis.appendChild(im);});
   document.getElementById("Fbc").innerHTML=[d.C,d.D,d.SO].filter(Boolean).join('<i>/</i>');
   document.getElementById("Fh1").textContent=d.n||"(sin título)";
   document.getElementById("Fau").textContent=d.a?d.a:"autoría sin registrar";
@@ -671,6 +681,66 @@ function cls(){fi.classList.remove("open");els.forEach(e=>e&&e.classList.remove(
 document.getElementById("fx").onclick=cls;
 document.getElementById("fopen").onclick=()=>{if(selCur!=null)abrirFicha(selCur,true);};
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!FU.classList.contains("open"))cls();});
+
+/* ===== edición: escribe en Supabase con tu sesión ===== */
+function abrirEdicion(){
+  const d=DATA[fuCur]; if(!d) return;
+  const F=document.getElementById("Fedit");
+  const esc=s=>(s??"").toString().replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  F.innerHTML=`
+    <h6>Editar</h6>
+    <div class="ef"><label>Título</label><input id="e_t" value="${esc(d.n)}"></div>
+    <div class="ef"><label>Autor</label><input id="e_a" value="${esc(d.a)}"></div>
+    <div class="ef"><label>País</label><input id="e_p" value="${esc(d.pais)}"></div>
+    <div class="ef"><label>Estilos (separados por coma)</label><input id="e_s" value="${esc(d.Es)}"></div>
+    <div class="ef"><label>Tags (separados por coma)</label><input id="e_g" value="${esc((d.t||[]).join(", "))}"></div>
+    <div class="ef"><label>Enlace de origen</label><input id="e_u" value="${esc(d.u)}"></div>
+    <div class="ef"><label>Nota</label><textarea id="e_n" rows="6">${esc(d.nota)}</textarea></div>
+    <div class="ef"><button id="e_ok">guardar</button><button id="e_no">cancelar</button><span id="e_msg"></span></div>`;
+  document.getElementById("Fread").style.display="none";
+  F.style.display="block";
+  document.getElementById("e_no").onclick=cerrarEdicion;
+  document.getElementById("e_ok").onclick=guardarEdicion;
+}
+function cerrarEdicion(){
+  document.getElementById("Fedit").style.display="none";
+  document.getElementById("Fread").style.display="";
+}
+async function guardarEdicion(){
+  const d=DATA[fuCur]; if(!d) return;
+  const msg=document.getElementById("e_msg");
+  const val=id=>document.getElementById(id).value.trim();
+  const lista=t=>[...new Set(t.split(",").map(x=>x.trim()).filter(Boolean))];
+  const estilos=lista(val("e_s")), tags=lista(val("e_g"));
+  const cambios={titulo:val("e_t")||null, autor:val("e_a")||null, pais:val("e_p")||null,
+    fuente_url:val("e_u")||null, nota:document.getElementById("e_n").value.trim()||null,
+    estilo:estilos.length?estilos:null};
+  msg.textContent="guardando…";
+  const up=await sb.from("referencias").update(cambios).eq("id",d.uid).select("id");
+  if(up.error){msg.textContent="error: "+up.error.message;return;}
+  const actuales=new Set(d.t||[]), nuevas=new Set(tags);
+  const quitar=[...actuales].filter(x=>!nuevas.has(x));
+  const poner=[...nuevas].filter(x=>!actuales.has(x));
+  if(poner.length){
+    const {data:tg,error:e1}=await sb.from("tags").upsert(poner.map(nombre=>({nombre})),{onConflict:"nombre"}).select("id,nombre");
+    if(e1){msg.textContent="error en tags: "+e1.message;return;}
+    const {error:e2}=await sb.from("referencia_tags").upsert(tg.map(x=>({referencia:d.uid,tag:x.id})),{onConflict:"referencia,tag"});
+    if(e2){msg.textContent="error en tags: "+e2.message;return;}
+  }
+  if(quitar.length){
+    const {data:tq}=await sb.from("tags").select("id,nombre").in("nombre",quitar);
+    if(tq&&tq.length){
+      const {error:e3}=await sb.from("referencia_tags").delete().eq("referencia",d.uid).in("tag",tq.map(x=>x.id));
+      if(e3){msg.textContent="error al quitar tags: "+e3.message;return;}
+    }
+  }
+  Object.assign(d,{n:cambios.titulo||"", a:cambios.autor, pais:cambios.pais, u:cambios.fuente_url,
+    nota:cambios.nota, Es:estilos.join(", "), E:estilos[0]||null, t:tags});
+  cerrarEdicion();
+  abrirFicha(fuCur,false);
+}
+document.getElementById("fedit").onclick=()=>{ if(fuCur!=null) abrirEdicion(); };
+
 rutaInicial();
 
 }
