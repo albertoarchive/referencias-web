@@ -245,6 +245,10 @@ async function cargarDatos(){
   c.data.forEach(x=>CAT[x.id]=x);
   DATA=r.data.map(aDato);
   if(!DATA.length){LMSG.textContent="esta cuenta no tiene referencias";return;}
+  const rutas=[...new Set(DATA.map(d=>d.thumb||d.img).filter(Boolean))];
+  const {data:urls}=await sb.storage.from("referencias").createSignedUrls(rutas,3600);
+  const firmadas=new Map((urls||[]).filter(u=>u.signedUrl).map(u=>[u.path,u.signedUrl]));
+  DATA.forEach(d=>{d.url=firmadas.get(d.thumb||d.img)||null;});
   LOGIN.style.display="none";
   montar();
 }
@@ -272,6 +276,7 @@ function grad(p){if(!p||!p.length)return"#1b1b1c";
   const t=p.reduce((s,c)=>s+c[1],0)||1;let a=0;const st=[];
   p.forEach(c=>{const x=a/t*100;a+=c[1];st.push(c[0]+" "+x.toFixed(2)+"% "+(a/t*100).toFixed(2)+"%");});
   return"linear-gradient(165deg,"+st.join(",")+")";}
+function bgOf(o){return o.url?"url('"+o.url+"') center/cover no-repeat":grad(o.p);}
 DATA.forEach(d=>{
   const px=(d.w&&d.h)?Math.sqrt(d.w*d.h):900;
   const s=Math.max(28,Math.min(100,28+(Math.log(px)-5.6)*33));
@@ -351,7 +356,7 @@ campos.forEach(c=>{
 DATA.forEach((d,i)=>{
   if(d.x===undefined)return;
   const e=document.createElement("div"); e.className="nd";
-  e.style.cssText=`left:${d.x-d.tw/2}px;top:${d.y-d.th/2}px;width:${d.tw}px;height:${d.th}px;background:${grad(d.p)}`;
+  e.style.cssText=`left:${d.x-d.tw/2}px;top:${d.y-d.th/2}px;width:${d.tw}px;height:${d.th}px;background:${bgOf(d)}`;
   e.innerHTML=`<div class="cap">${(d.n||"sin nombre").slice(0,40)}</div>`;
   e.addEventListener("click",ev=>{ev.stopPropagation();sel(i);});
   e.addEventListener("dblclick",ev=>{ev.stopPropagation();abrirFicha(i,true);});
@@ -548,7 +553,7 @@ const cdist=(a,b)=>{const dh=(a.H==null||b.H==null)?(a.H==b.H?0:.5):
 let selCur=null;
 function sel(i){const d=DATA[i]; selCur=i;
   els.forEach(e=>e&&e.classList.remove("sel")); if(els[i])els[i].classList.add("sel");
-  document.getElementById("fsw").style.background=grad(d.p);
+  document.getElementById("fsw").style.background=bgOf(d);
   document.getElementById("fk").textContent=[d.C,d.D,d.SO,d.E,d.pais,d.fam,d.clave].filter(Boolean).join(" · ");
   document.getElementById("ft").textContent=d.n||"(sin nombre)";
   document.getElementById("fm").textContent=[d.a||"autoría sin registrar",
@@ -573,7 +578,7 @@ function sel(i){const d=DATA[i]; selCur=i;
   document.getElementById("fnl").textContent=porTag.length
     ? "Relacionadas por tag ("+porTag.length+")" : "Vecinos de color";
   document.getElementById("fn").innerHTML=nb.map(x=>
-    `<div data-g="${x.j}" style="background:${grad(x.o.p)}"></div>`).join("");
+    `<div data-g="${x.j}" style="background:${bgOf(x.o)}"></div>`).join("");
   // dibujar los vínculos sobre el mapa
   const svg=document.getElementById("rel"); svg.innerHTML="";
   porTag.slice(0,40).forEach(x=>{
@@ -631,7 +636,7 @@ function abrirFicha(i,push){
     :DATA.map((o,j)=>({j,o,v:cdist(d,o)})).filter(x=>x.j!==i).sort((a,b)=>a.v-b.v).slice(0,8);
   document.getElementById("Frl").textContent=pt.length?"Relacionadas por tag":"Cercanas por color";
   document.getElementById("Frel").innerHTML=rel.map(x=>
-    `<a data-g="${x.j}"><span class="th" style="background:${grad(x.o.p)}"></span>
+    `<a data-g="${x.j}"><span class="th" style="background:${bgOf(x.o)}"></span>
      <span class="cp">${(x.o.n||"sin título").slice(0,34)}</span></a>`).join("");
   document.querySelectorAll("#Frel a").forEach(e=>e.onclick=()=>abrirFicha(+e.dataset.g,true));
   document.getElementById("fidx").textContent=(i+1)+" / "+DATA.length;
