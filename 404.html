@@ -514,11 +514,13 @@ function fit(){
 fit(); addEventListener("resize",fit);
 function glide(){vx*=.93;vy*=.93;tx+=vx;ty+=vy;apply();
   anim=(Math.abs(vx)>.1||Math.abs(vy)>.1)?requestAnimationFrame(glide):null;}
-let dn=false,px=0,py=0;
+let dn=false,px=0,py=0,sx0=0,sy0=0,capt=false;
 vp.addEventListener("pointerdown",e=>{dn=true;px=e.clientX;py=e.clientY;vx=vy=0;
   if(anim){cancelAnimationFrame(anim);anim=null;}
-  vp.classList.add("drag");vp.setPointerCapture(e.pointerId);});
-vp.addEventListener("pointermove",e=>{if(!dn)return;const dx=e.clientX-px,dy=e.clientY-py;
+  vp.classList.add("drag"); sx0=e.clientX; sy0=e.clientY; capt=false;});
+vp.addEventListener("pointermove",e=>{if(!dn)return;
+  if(!capt&&Math.hypot(e.clientX-sx0,e.clientY-sy0)>5){capt=true;vp.setPointerCapture(e.pointerId);}
+  const dx=e.clientX-px,dy=e.clientY-py;
   tx+=dx;ty+=dy;vx=vx*.6+dx*.4;vy=vy*.6+dy*.4;px=e.clientX;py=e.clientY;apply();});
 vp.addEventListener("pointerup",()=>{dn=false;vp.classList.remove("drag");
   if(!anim&&(Math.abs(vx)>.5||Math.abs(vy)>.5))anim=requestAnimationFrame(glide);});
