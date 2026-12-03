@@ -207,6 +207,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const BASE="/referencias-web/";
 const SB_URL="https://mbpigmcllkbnxcqdccbe.supabase.co";
 const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1icGlnbWNsbGtibnhjcWRjY2JlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODcyMjcsImV4cCI6MjExMTg2MzIyN30.oTWCvLxnQ9kRqKov_1ZivtDhss8_4Ua_eQAR8MJolPY";
 const sb=supabase.createClient(SB_URL,SB_KEY);
@@ -250,11 +251,11 @@ async function cargarDatos(){
 document.getElementById("lf").onsubmit=async e=>{
   e.preventDefault();
   const email=document.getElementById("le").value.trim();
-  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+"/"}});
+  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+BASE}});
   LMSG.textContent=error?"error: "+error.message:"revisa tu correo y pulsa el enlace";
 };
 sb.auth.onAuthStateChange((ev,s)=>{ if(s) cargarDatos(); });
-document.getElementById("salir").onclick=()=>sb.auth.signOut().then(()=>location.href="/");
+document.getElementById("salir").onclick=()=>sb.auth.signOut().then(()=>location.href=BASE);
 
 /* ===== mapa (prototipo tpl4, ahora con datos reales) ===== */
 function montar(){
@@ -633,10 +634,10 @@ function abrirFicha(i,push){
   document.querySelectorAll("#Frel a").forEach(e=>e.onclick=()=>abrirFicha(+e.dataset.g,true));
   document.getElementById("fidx").textContent=(i+1)+" / "+DATA.length;
   FU.classList.add("open"); FU.scrollTop=0;
-  if(push!==false) history.pushState(null,"","/ref/"+d.id);
+  if(push!==false) history.pushState(null,"",BASE+"ref/"+d.id);
 }
 function cerrarFicha(){FU.classList.remove("open");fuCur=null;
-  if(location.pathname.startsWith("/ref/"))history.pushState(null,"","/");}
+  if(location.pathname.includes("/ref/"))history.pushState(null,"",BASE);}
 document.getElementById("fb").onclick=cerrarFicha;
 document.getElementById("fprev").onclick=()=>abrirFicha((fuCur-1+DATA.length)%DATA.length,true);
 document.getElementById("fnext").onclick=()=>abrirFicha((fuCur+1)%DATA.length,true);
@@ -647,14 +648,14 @@ addEventListener("keydown",e=>{
   if(e.key==="ArrowRight")abrirFicha((fuCur+1)%DATA.length,true);
 });
 function rutaInicial(){
-  const m=/^\/ref\/([^\/?#]+)/.exec(location.pathname);
+  const m=/\/ref\/([^\/?#]+)$/.exec(location.pathname);
   if(!m)return;
   const id=decodeURIComponent(m[1]);
   const k=DATA.findIndex(d=>d.id===id);
   if(k>=0)abrirFicha(k,false);
 }
 addEventListener("popstate",()=>{
-  if(location.pathname.startsWith("/ref/")) rutaInicial();
+  if(location.pathname.includes("/ref/")) rutaInicial();
   else if(FU.classList.contains("open")){FU.classList.remove("open");fuCur=null;}
 });
 
