@@ -265,7 +265,7 @@ function aDato(r){
   let C=ch[0]||"Sin clasificar",D=null,SO=null;
   if(ch.length>1){ if(C==="Diseño gráfico"){D=ch[1];SO=ch[2]||null;} else SO=ch[1]; }
   return {
-    id:r.slug, uid:r.id, n:r.titulo||"", C, D, SO,
+    id:r.slug, uid:r.id, creado:r.creado, n:r.titulo||"", C, D, SO,
     a:r.autor||null, pais:r.pais||null,
     E:(r.estilo&&r.estilo[0])||null, Es:(r.estilo||[]).join(", "),
     t:(r.referencia_tags||[]).map(x=>x.tags&&x.tags.nombre).filter(Boolean),
@@ -280,7 +280,7 @@ async function cargarDatos(){
   LMSG.textContent="cargando…";
   const [c,r]=await Promise.all([
     sb.from("categorias").select("id,padre,nombre"),
-    sb.from("referencias").select("id,slug,titulo,autor,pais,estilo,paleta,hue,saturacion,luminosidad,ancho,alto,imagen_path,thumb_path,fuente_url,nota,categoria,referencia_tags(tags(nombre))")
+    sb.from("referencias").select("id,slug,titulo,autor,pais,estilo,paleta,hue,saturacion,luminosidad,ancho,alto,imagen_path,thumb_path,fuente_url,nota,categoria,creado,referencia_tags(tags(nombre))")
   ]);
   const err=c.error||r.error;
   if(err){cargado=false;LMSG.textContent="error al cargar: "+err.message;return;}
@@ -474,47 +474,64 @@ function packCircles(list,spread){
   return Math.max(...list.map(g=>Math.hypot(g.cx,g.cy)+g.R));
 }
 
-/* --- jerarquía: campo > disciplina > piezas --- */
-const campos=[];
-CAMPOS.forEach(cn=>{
-  const its=DATA.filter(d=>d.C===cn);
-  if(!its.length) return;
-  const keys=[...new Set(its.map(d=>d.D))].sort((a,b)=>
-    (a===null)-(b===null)||DISC.indexOf(a)-DISC.indexOf(b));
-  const subs=keys.map(kk=>{
-    const si=its.filter(d=>d.D===kk);
-    return {k:kk,items:si,R:packItems(si)};
-  });
-  const R=subs.length>1?packCircles(subs,.95):(subs[0].cx=0,subs[0].cy=0,subs[0].R);
-  campos.push({n:cn,subs,items:its,R:R+18});
-});
-packCircles(campos,1.0);
-campos.forEach(c=>c.subs.forEach(s=>s.items.forEach(d=>{
-  d.x=c.cx+s.cx+d.lx; d.y=c.cy+s.cy+d.ly;})));
-
-/* --- pintar --- */
+/* --- vistas: cómo se agrupa el mapa --- */
 const world=document.getElementById("world"), els=[];
-campos.forEach(c=>{
-  const l=document.createElement("div"); l.className="lb1";
-  l.style.cssText=`left:${c.cx}px;top:${c.cy}px;font-size:${Math.max(24,c.R*.26)}px`;
-  l.innerHTML=c.n+"<b>"+c.items.length+"</b>"; world.appendChild(l);
-  c.subs.forEach(s=>{
-    if(!s.k) return;
-    const l2=document.createElement("div"); l2.className="lb2";
-    l2.style.cssText=`left:${c.cx+s.cx}px;top:${c.cy+s.cy-s.R-13}px`;
-    l2.innerHTML=s.k+"<b>"+s.items.length+"</b>"; world.appendChild(l2);
+let VISTA="campo", campos=[];
+const VISTAS=[["campo","Campo › disciplina"],["color","Color › tono"],["estilo","Estilo"],["autor","Autor"],["pais","País"],["año","Año de alta"]];
+function claves(d){
+  switch(VISTA){
+    case "color":  return [d.fam, d.clave];
+    case "estilo": return [d.E||"sin estilo", null];
+    case "autor":  return [d.a||"sin autor", null];
+    case "pais":   return [d.pais||"sin país", null];
+    case "año":    return [d.creado?String(d.creado).slice(0,4):"sin fecha", null];
+    default:       return [d.C, d.D];
+  }
+}
+function construir(){
+  world.querySelectorAll(".lb1,.lb2,.nd").forEach(n=>n.remove());
+  els.length=0;
+  const mapa=new Map();
+  DATA.forEach(d=>{const c=claves(d)[0]; if(!mapa.has(c)) mapa.set(c,[]); mapa.get(c).push(d);});
+  let orden=[...mapa.keys()];
+  if(VISTA==="campo") orden=CAMPOS.filter(c=>mapa.has(c));
+  else orden.sort((a,b)=>mapa.get(b).length-mapa.get(a).length || String(a).localeCompare(String(b),"es"));
+  campos=[];
+  orden.forEach(cn=>{
+    const its=mapa.get(cn), sm=new Map();
+    its.forEach(d=>{const k=claves(d)[1]; if(!sm.has(k)) sm.set(k,[]); sm.get(k).push(d);});
+    const keys=[...sm.keys()].sort((x,y)=>(x===null)-(y===null) ||
+      (VISTA==="campo"? DISC.indexOf(x)-DISC.indexOf(y) : sm.get(y).length-sm.get(x).length));
+    const subs=keys.map(kk=>{const si=sm.get(kk); return {k:kk,items:si,R:packItems(si)};});
+    const R=subs.length>1?packCircles(subs,.95):(subs[0].cx=0,subs[0].cy=0,subs[0].R);
+    campos.push({n:cn,subs,items:its,R:R+18});
   });
-});
-DATA.forEach((d,i)=>{
-  if(d.x===undefined)return;
-  const e=document.createElement("div"); e.className="nd";
-  e.style.cssText=`left:${d.x-d.tw/2}px;top:${d.y-d.th/2}px;width:${d.tw}px;height:${d.th}px;background:${bgOf(d)}`;
-  e.innerHTML=`<div class="cap">${(d.n||"sin nombre").slice(0,40)}</div>`;
-  e.addEventListener("click",ev=>{ev.stopPropagation();sel(i);});
-  e.addEventListener("dblclick",ev=>{ev.stopPropagation();abrirFicha(i,true);});
-  world.appendChild(e); els[i]=e;
-});
-document.getElementById("hd").textContent=DATA.length+" piezas · "+campos.length+" campos";
+  packCircles(campos,1.0);
+  campos.forEach(c=>c.subs.forEach(s=>s.items.forEach(d=>{
+    d.x=c.cx+s.cx+d.lx; d.y=c.cy+s.cy+d.ly;})));
+  campos.forEach(c=>{
+    const l=document.createElement("div"); l.className="lb1";
+    l.style.cssText=`left:${c.cx}px;top:${c.cy}px;font-size:${Math.max(24,c.R*.26)}px`;
+    l.innerHTML=c.n+"<b>"+c.items.length+"</b>"; world.appendChild(l);
+    c.subs.forEach(s=>{
+      if(!s.k) return;
+      const l2=document.createElement("div"); l2.className="lb2";
+      l2.style.cssText=`left:${c.cx+s.cx}px;top:${c.cy+s.cy-s.R-13}px`;
+      l2.innerHTML=s.k+"<b>"+s.items.length+"</b>"; world.appendChild(l2);
+    });
+  });
+  DATA.forEach((d,i)=>{
+    if(d.x===undefined)return;
+    const e=document.createElement("div"); e.className="nd";
+    e.style.cssText=`left:${d.x-d.tw/2}px;top:${d.y-d.th/2}px;width:${d.tw}px;height:${d.th}px;background:${bgOf(d)}`;
+    e.innerHTML=`<div class="cap">${(d.n||"sin nombre").slice(0,40)}</div>`;
+    e.addEventListener("click",ev=>{ev.stopPropagation();sel(i);});
+    e.addEventListener("dblclick",ev=>{ev.stopPropagation();abrirFicha(i,true);});
+    world.appendChild(e); els[i]=e;
+  });
+  document.getElementById("hd").textContent=DATA.length+" piezas · "+campos.length+" grupos";
+}
+construir();
 
 /* --- filtros contextuales: cada campo tiene sus propios ejes --- */
 const AXES={
@@ -530,7 +547,8 @@ const DECLARADO={"Editorial":["layout","portada","diseño de colección","public
   "Diseño musical":["portada","vinilo","CD","créditos","videoclip","promo"],
   "Identidad":["dossier","packaging","papelería","rótulo"],
   "Tipografía":["especimen"]};
-const F={C:null,D:null,SO:null,a:null,E:null,T:null,fam:null,clave:null};
+const F={C:null,D:null,SO:null,a:null,E:null,T:null,fam:null,clave:null,pais:null,fmt:null};
+function fmtOf(d){return (d.w&&d.h)?(d.w>d.h?"horizontal":(d.w<d.h?"vertical":"cuadrado")):"sin medidas";}
 const rail=document.getElementById("rail");
 
 function mkGroup(title,opts,key,sw,sub){
@@ -559,7 +577,18 @@ function tally(pool,key){
 }
 function draw(){
   rail.innerHTML="";
-  mkGroup("Campo",campos.map(c=>[c.n,null,c.items.length]),"C",false);
+  const vw=document.createElement("div"); vw.dataset.k="V";
+  vw.innerHTML="<h5>Vista</h5>";
+  VISTAS.forEach(([k,n])=>{
+    const b=document.createElement("button"); b.innerHTML=`<span>${n}</span>`;
+    if(VISTA===k) b.classList.add("on");
+    b.onclick=()=>{ if(VISTA===k) return; VISTA=k;
+      Object.keys(F).forEach(x=>F[x]=null); document.getElementById("q").value="";
+      construir(); fit(); draw(); run(); };
+    vw.appendChild(b);
+  });
+  rail.appendChild(vw);
+  mkGroup("Campo",CAMPOS.map(cn=>[cn,null,DATA.filter(d=>d.C===cn).length]).filter(o=>o[2]),"C",false);
   if(F.C){
     const pool=DATA.filter(d=>d.C===F.C);
     const ax=AXES[F.C]||[];
@@ -625,6 +654,12 @@ function draw(){
     rail.appendChild(n);
   }
   const pool2=F.C?DATA.filter(d=>d.C===F.C):DATA;
+  mkGroup("País",tally(pool2,"pais").map(([n,c])=>[n,null,c]),"pais",false);
+  mkGroup("Formato",["horizontal","vertical","cuadrado"].map(f=>[f,null,pool2.filter(d=>fmtOf(d)===f).length]).filter(o=>o[2]),"fmt",false);
+  if(!F.C){
+    mkGroup("Estilo",tally(pool2,"E").slice(0,24).map(([n,c])=>[n,null,c]),"E",false);
+    mkGroup("Autor",tally(pool2,"a").slice(0,24).map(([n,c])=>[n,null,c]),"a",false);
+  }
   mkGroup("Color",FAM.map(f=>[f[0],f[1],pool2.filter(d=>d.fam===f[0]).length])
     .filter(o=>o[2]),"fam",true);
   mkGroup("Clave tonal",["Claro","Medio","Oscuro"]
@@ -641,7 +676,7 @@ function run(){
   if(!act){els.forEach(e=>e&&e.classList.remove("hit"));return;}
   DATA.forEach((d,i)=>{
     const ok=(!F.C||d.C===F.C)&&(!F.D||d.D===F.D)&&(!F.SO||d.SO===F.SO)&&
-      (!F.a||d.a===F.a)&&(!F.E||d.E===F.E)&&(!F.T||(d.t||[]).includes(F.T))&&(!F.fam||d.fam===F.fam)&&(!F.clave||d.clave===F.clave)&&
+      (!F.a||d.a===F.a)&&(!F.E||d.E===F.E)&&(!F.T||(d.t||[]).includes(F.T))&&(!F.fam||d.fam===F.fam)&&(!F.clave||d.clave===F.clave)&&(!F.pais||d.pais===F.pais)&&(!F.fmt||fmtOf(d)===F.fmt)&&
       (!q||(d.n||"").toLowerCase().includes(q)||(d.a||"").toLowerCase().includes(q));
     if(els[i])els[i].classList.toggle("hit",ok);
   });
