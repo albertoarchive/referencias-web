@@ -161,6 +161,21 @@
 #Fedit button{background:none;border:1px solid rgba(242,240,237,.25);color:var(--ink);padding:6px 12px;font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;margin-right:6px}
 #Fedit button:hover{border-color:var(--ink)}
 #Fedit #e_msg{color:var(--dim);font-size:11px;margin-left:6px}
+
+#full .wrap{max-width:1180px;padding:56px 40px 90px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:72px}
+#full .vis{border:none}
+#full .vis img{box-shadow:0 30px 60px -30px rgba(0,0,0,.8)}
+#full .bc{margin-bottom:18px}
+#full h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin-bottom:10px}
+#full .au{font-size:14px;margin-bottom:40px}
+#full section{margin-bottom:34px}
+#full h6{margin-bottom:12px;color:rgba(242,240,237,.35)}
+#full .nota{border:none;border-left:1px solid rgba(242,240,237,.16);padding:2px 0 2px 14px;background:none;min-height:0;font-size:14px}
+#full .kv{border-bottom:1px solid rgba(242,240,237,.08);padding:9px 0;font-size:13px}
+#full .tgs span{border-color:rgba(242,240,237,.14);border-radius:999px;padding:4px 11px}
+#full .pal{gap:8px}
+#full .pal i{border:none;border-radius:2px}
+@media(max-width:820px){#full .wrap{padding:28px 18px 60px;gap:32px}}
 </style>
 </head>
 <body>
@@ -598,7 +613,7 @@ function sel(i){const d=DATA[i]; selCur=i;
     l.setAttribute("opacity",Math.min(.75,.28+x.sh*.22));
     svg.appendChild(l);
   });
-  document.querySelectorAll("#fn div").forEach(e=>e.onclick=()=>{sel(+e.dataset.g);fly(+e.dataset.g);});
+  document.querySelectorAll("#fn div").forEach(e=>{e.onclick=()=>{sel(+e.dataset.g);fly(+e.dataset.g);};e.ondblclick=()=>abrirFicha(+e.dataset.g,true);});
   fi.classList.add("open");}
 function fly(i){const d=DATA[i]; if(d.x===undefined)return;
   const nk=Math.max(k,1.9), sx=innerWidth/2-d.x*nk, sy=(innerHeight-180)/2-d.y*nk;
